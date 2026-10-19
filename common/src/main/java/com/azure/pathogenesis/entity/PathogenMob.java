@@ -97,6 +97,11 @@ public abstract class PathogenMob<SELF extends PathogenMob<SELF, G>, G extends P
     }
 
     @Override
+    public boolean canBeLeashed() {
+        return false;
+    }
+
+    @Override
     public void addAdditionalSaveData(@NotNull CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (originZone != null) {
