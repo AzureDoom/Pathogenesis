@@ -25,6 +25,8 @@ public final class PathogenColors {
 
         private static final int PATHOGEN_GROWTH;
 
+        private static final int INFECTED_FOLIAGE;
+
         private static final int PATHOGEN_FUNGUS;
 
         private static final int CONTAMINATED_SNOW;
@@ -41,6 +43,7 @@ public final class PathogenColors {
             STERILIZED_SOIL = parse(c.sterilizedSoil, 0xFF8C8682);
             CONTAMINATED_ROOTS = parse(c.contaminatedRoots, 0xFF3A3034);
             PATHOGEN_GROWTH = parse(c.pathogenGrowth, 0xFF2A2F28);
+            INFECTED_FOLIAGE = parse(c.infectedFoliage, 0xFF33302E);
             PATHOGEN_FUNGUS = parse(c.pathogenFungus, 0xFF5A5660);
             CONTAMINATED_SNOW = parse(c.contaminatedSnow, 0xFF9C95A2);
             CONTAMINATED_WATER = parse(c.contaminatedWater, 0xFF2E2A34);
@@ -87,6 +90,9 @@ public final class PathogenColors {
         if (block == PathogenBlocks.CONTAMINATED_ROOTS.get()) {
             return Colors.CONTAMINATED_ROOTS;
         }
+        if (block == PathogenBlocks.INFECTED_FOLIAGE.get()) {
+            return Colors.INFECTED_FOLIAGE;
+        }
         if (block == PathogenBlocks.PATHOGEN_GROWTH.get()) {
             return Colors.PATHOGEN_GROWTH;
         }
@@ -113,6 +119,7 @@ public final class PathogenColors {
             PathogenBlocks.CONTAMINATED_SNOW_BLOCK.get(),
             PathogenBlocks.CONTAMINATED_ICE.get(),
             PathogenBlocks.CONTAMINATED_ROOTS.get(),
+            PathogenBlocks.INFECTED_FOLIAGE.get(),
             PathogenBlocks.PATHOGEN_GROWTH.get(),
             PathogenBlocks.PATHOGEN_FUNGUS.get(),
             PathogenBlocks.STERILIZED_SOIL.get()

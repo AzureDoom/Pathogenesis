@@ -13,6 +13,8 @@ public final class PathogenDamageTypes {
 
     public static final ResourceKey<DamageType> BLOODBURST = key("bloodburst");
 
+    public static final ResourceKey<DamageType> INFECTED_FOLIAGE = key("infected_foliage");
+
     private PathogenDamageTypes() {}
 
     private static ResourceKey<DamageType> key(String name) {

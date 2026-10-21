@@ -71,6 +71,11 @@ public final class PathogenItems {
         PathogenBlocks.CONTAMINATED_ROOTS
     );
 
+    public static final Supplier<BlockItem> INFECTED_FOLIAGE = block(
+        "infected_foliage",
+        PathogenBlocks.INFECTED_FOLIAGE
+    );
+
     public static final Supplier<BlockItem> PATHOGEN_GROWTH = block("pathogen_growth", PathogenBlocks.PATHOGEN_GROWTH);
 
     public static final Supplier<BlockItem> PATHOGEN_FUNGUS = block("pathogen_fungus", PathogenBlocks.PATHOGEN_FUNGUS);

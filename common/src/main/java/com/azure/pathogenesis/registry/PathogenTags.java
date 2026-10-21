@@ -62,6 +62,8 @@ public final class PathogenTags {
 
         public static final TagKey<EntityType<?>> DRAWN_TO_CONTAMINATION = tag("drawn_to_contamination");
 
+        public static final TagKey<EntityType<?>> FOLIAGE_DAMAGE_IMMUNE = tag("foliage_damage_immune");
+
         private Entities() {}
 
         private static TagKey<EntityType<?>> tag(String name) {
@@ -71,11 +73,14 @@ public final class PathogenTags {
 
     public static final class Items {
 
-        public static final TagKey<Item> SPORE_FILTERS = TagKey.create(
-            Registries.ITEM,
-            Pathogenesis.id("spore_filters")
-        );
+        public static final TagKey<Item> SPORE_FILTERS = tag("spore_filters");
+
+        public static final TagKey<Item> FOLIAGE_PERMEABLE_ARMOR = tag("foliage_permeable_armor");
 
         private Items() {}
+
+        private static TagKey<Item> tag(String name) {
+            return TagKey.create(Registries.ITEM, Pathogenesis.id(name));
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.azure.pathogenesis.block.ContaminatedRootsBlock;
 import com.azure.pathogenesis.block.ContaminatedSnowLayerBlock;
 import com.azure.pathogenesis.block.ContaminatedSoilBlock;
 import com.azure.pathogenesis.block.ContaminatedWaterBlock;
+import com.azure.pathogenesis.block.InfectedFoliageBlock;
 import com.azure.pathogenesis.block.PathogenFungusBlock;
 import com.azure.pathogenesis.block.PathogenGrowthBlock;
 import com.azure.pathogenesis.block.PathogenSourceBlock;
@@ -94,6 +95,15 @@ public final class PathogenBlocks {
         )
     );
 
+    public static final Supplier<InfectedFoliageBlock> INFECTED_FOLIAGE = register(
+        "infected_foliage",
+        () -> new InfectedFoliageBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.VINE)
+                .mapColor(MapColor.COLOR_BLACK)
+                .sound(SoundType.WET_GRASS)
+        )
+    );
+
     public static final Supplier<PathogenGrowthBlock> PATHOGEN_GROWTH = register(
         "pathogen_growth",
         () -> new PathogenGrowthBlock(
@@ -153,7 +163,14 @@ public final class PathogenBlocks {
     }
 
     public static List<Supplier<? extends Block>> cutoutBlocks() {
-        return List.of(CONTAMINATED_ROOTS, PATHOGEN_GROWTH, PATHOGEN_FUNGUS, SPORE_PLANT, PATHOGEN_SOURCE);
+        return List.of(
+            CONTAMINATED_ROOTS,
+            INFECTED_FOLIAGE,
+            PATHOGEN_GROWTH,
+            PATHOGEN_FUNGUS,
+            SPORE_PLANT,
+            PATHOGEN_SOURCE
+        );
     }
 
     public static List<Supplier<? extends Block>> translucentBlocks() {
@@ -161,7 +178,7 @@ public final class PathogenBlocks {
     }
 
     public static List<Supplier<? extends Block>> flammableFlora() {
-        return List.of(PATHOGEN_GROWTH, PATHOGEN_FUNGUS, SPORE_PLANT, CONTAMINATED_ROOTS);
+        return List.of(PATHOGEN_GROWTH, PATHOGEN_FUNGUS, SPORE_PLANT, CONTAMINATED_ROOTS, INFECTED_FOLIAGE);
     }
 
     public static void init() {}

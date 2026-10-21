@@ -1,6 +1,7 @@
 package com.azure.pathogenesis.contamination;
 
 import com.azure.pathogenesis.Pathogenesis;
+import com.azure.pathogenesis.block.InfectedFoliageBlock;
 import com.azure.pathogenesis.registry.PathogenBlocks;
 import com.azure.pathogenesis.registry.PathogenTags;
 import net.minecraft.core.BlockPos;
@@ -55,6 +56,9 @@ public final class ContaminationPalette {
         }
         if (state.is(Blocks.HANGING_ROOTS)) {
             return PathogenBlocks.CONTAMINATED_ROOTS.get().defaultBlockState();
+        }
+        if (state.is(Blocks.VINE)) {
+            return InfectedFoliageBlock.copyFaces(state, PathogenBlocks.INFECTED_FOLIAGE.get().defaultBlockState());
         }
         if (state.is(PathogenTags.Blocks.CONTAMINATABLE_SOIL)) {
             return PathogenBlocks.CONTAMINATED_DIRT.get().defaultBlockState();
@@ -112,6 +116,9 @@ public final class ContaminationPalette {
         }
         if (state.is(PathogenBlocks.CONTAMINATED_ROOTS.get())) {
             return Blocks.HANGING_ROOTS.defaultBlockState();
+        }
+        if (state.is(PathogenBlocks.INFECTED_FOLIAGE.get())) {
+            return InfectedFoliageBlock.copyFaces(state, Blocks.VINE.defaultBlockState());
         }
         if (state.is(PathogenTags.Blocks.CONTAMINATED_SOIL)) {
             return Blocks.DIRT.defaultBlockState();

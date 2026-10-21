@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#pathogenesis:contaminated"
+    "#pathogenesis:contaminated",
+    "pathogenesis:infected_foliage"
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        { "type": "minecraft:item", "name": "pathogenesis:infected_foliage" }
+      ],
+      "conditions": [
+        { "condition": "minecraft:match_tool", "predicate": { "items": "minecraft:shears" } }
+      ]
+    }
+  ],
+  "random_sequence": "pathogenesis:blocks/infected_foliage"
+}

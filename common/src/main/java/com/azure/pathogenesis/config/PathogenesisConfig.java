@@ -46,6 +46,11 @@ public class PathogenesisConfig {
         @Configurable
         @Configurable.StringPattern(value = "#[0-9a-fA-F]{1,8}")
         @Configurable.Gui.ColorValue(isARGB = true)
+        public String infectedFoliage = "#FF33302E";
+
+        @Configurable
+        @Configurable.StringPattern(value = "#[0-9a-fA-F]{1,8}")
+        @Configurable.Gui.ColorValue(isARGB = true)
         public String pathogenFungus = "#FF5A5660";
 
         @Configurable
@@ -237,6 +242,38 @@ public class PathogenesisConfig {
         @Configurable.Synchronized
         @Configurable.DecimalRange(min = 0.0D, max = 20.0D)
         public double pathogenPlantGrowthRate = 1.0D;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment(
+            "Per random tick, chance infected foliage tries to climb/spread like a vine (scaled by growth rate, climate and outbreak phase)."
+        )
+        @Configurable.DecimalRange(min = 0.0D, max = 1.0D)
+        public double infectedFoliageClimbChance = 0.5D;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment(
+            "Per random tick, chance infected foliage contaminates a block it is attached to or a vine it touches."
+        )
+        @Configurable.DecimalRange(min = 0.0D, max = 1.0D)
+        public double infectedFoliageInfectChance = 0.25D;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment(
+            "Damage dealt per prick. 0 disables the feature."
+        )
+        @Configurable.DecimalRange(min = 0.0f, max = 1000000F)
+        public float infectedFoliageDamage = 1.0F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment(
+            "Ticks between pricks while touching infected foliage (40 = 2 seconds)"
+        )
+        @Configurable.Range(min = 0, max = 80000000)
+        public int infectedFoliageDamageInterval = 40;
     }
 
     @Configurable
