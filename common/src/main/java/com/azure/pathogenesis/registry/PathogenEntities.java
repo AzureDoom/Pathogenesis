@@ -42,7 +42,7 @@ public final class PathogenEntities {
     public static final Supplier<EntityType<BloodbursterEntity>> BLOODBURSTER = register(
         "bloodburster",
         () -> EntityType.Builder.of(BloodbursterEntity::new, MobCategory.MONSTER)
-            .sized(0.6F, 0.5F)
+            .sized(0.6F, 0.9F)
             .clientTrackingRange(8)
             .build(Pathogenesis.id("bloodburster").toString())
     );

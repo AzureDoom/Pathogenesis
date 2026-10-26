@@ -2,10 +2,12 @@ package com.azure.pathogenesis.client.renderer;
 
 import com.azure.pathogenesis.client.PathogenResources;
 import com.azure.pathogenesis.client.animator.PathogenEntityAnimator;
+import com.azure.pathogenesis.client.renderer.layer.BloodLayer;
 import com.azure.pathogenesis.entity.BloodbursterEntity;
 import mod.azure.azurelib.common.render.entity.AzEntityRenderer;
 import mod.azure.azurelib.common.render.entity.AzEntityRendererConfig;
 import mod.azure.azurelib.common.render.lod.AzLodConfig;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 public class BloodbursterRenderer extends AzEntityRenderer<BloodbursterEntity> {
@@ -17,6 +19,8 @@ public class BloodbursterRenderer extends AzEntityRenderer<BloodbursterEntity> {
                 PathogenResources.BLOODBURSTER.texture()
             )
                 .setAnimatorProvider(PathogenEntityAnimator::new)
+                .addRenderLayer(new BloodLayer<>())
+                .setRenderType(RenderType.entityTranslucent(PathogenResources.BLOODBURSTER.texture()))
                 .withLodConfig(AzLodConfig.DEFAULT)
                 .build(),
             context

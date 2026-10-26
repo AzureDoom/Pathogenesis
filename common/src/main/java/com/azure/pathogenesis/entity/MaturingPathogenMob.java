@@ -27,9 +27,11 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
 
     protected static final int HUNGER_TICKS = 600;
 
-    protected static final int FEED_GROWTH = 900;
-
     private int ticksSinceFed = HUNGER_TICKS;
+
+    private float displayedGrowth = -1.0F;
+
+    private float prevDisplayedGrowth;
 
     protected MaturingPathogenMob(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -59,13 +61,36 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
 
     public void setGrowth(int growth) {
         entityData.set(GROWTH, Math.max(0, growth));
-        updateScale();
+    }
+
+    public int getMaxGrowth() {
+        return growthTime();
+    }
+
+    private void tickDisplayedGrowth() {
+        var target = getGrowth();
+        if (displayedGrowth < 0.0F || target < displayedGrowth) {
+            displayedGrowth = target;
+            prevDisplayedGrowth = target;
+            return;
+        }
+        prevDisplayedGrowth = displayedGrowth;
+        var diff = target - displayedGrowth;
+        displayedGrowth = diff < 1.0F ? target : displayedGrowth + diff * 0.15F;
+    }
+
+    public float getDisplayedGrowth(float partialTick) {
+        if (displayedGrowth < 0.0F) {
+            return getGrowth();
+        }
+        return Mth.lerp(partialTick, prevDisplayedGrowth, displayedGrowth);
     }
 
     private void updateScale() {
         var scale = getAttribute(Attributes.SCALE);
         if (scale != null) {
             scale.setBaseValue(Mth.lerp(growthProgress(), minScale(), maxScale()));
+            this.refreshDimensions();
         }
     }
 
@@ -89,7 +114,7 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
 
     protected void feed(ServerLevel level, LivingEntity prey, float healAmount) {
         ticksSinceFed = 0;
-        setGrowth(getGrowth() + FEED_GROWTH);
+        setGrowth(getGrowth() + 900);
         heal(healAmount);
         CarcassSites.onFeeding(level, prey, originZone);
     }
@@ -127,6 +152,18 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
         );
         level.playSound(null, blockPosition(), sound, SoundSource.HOSTILE, volume, pitch);
         discard();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            tickDisplayedGrowth();
+        } else {
+            if (this.isAlive()) {
+                updateScale();
+            }
+        }
     }
 
     @Override
