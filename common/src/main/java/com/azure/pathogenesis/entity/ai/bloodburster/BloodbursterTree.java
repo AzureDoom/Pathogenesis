@@ -77,17 +77,26 @@ public final class BloodbursterTree {
         var bite = new WindupMeleeAction<BloodbursterEntity, BloodbursterGoal>(
             "bloodburster_bite",
             PathogenPriorities.MELEE,
-            () -> Pathogenesis.getConfig().entityConfigs.bloodbursterConfigs.bloodbursterAttackWindup,
+            BloodbursterTree::biteWindup,
             0.6D,
             "bloodburster_bite_cd",
             () -> Pathogenesis.getConfig().entityConfigs.bloodbursterConfigs.bloodbursterAttackCooldown,
-            (agent, target) -> agent.animations().playOnce("attack", 10)
-        );
+            (agent, target) -> agent.beginBite()
+        ).recovery(() -> Math.max(0, BloodbursterEntity.ATTACK_ANIMATION_TICKS - biteWindup()))
+            .strikeWindow(3)
+            .contact(BloodbursterEntity::biteConnects);
         return new PathogenHuntNode<>(
             BloodbursterGoal.FEED,
             (agent, target, bb, cd) -> bite.canStart(agent, target) && !cd.isOnCooldown(bite.cooldownKey())
                 ? bite
                 : chase
+        );
+    }
+
+    private static int biteWindup() {
+        return Math.max(
+            Pathogenesis.getConfig().entityConfigs.bloodbursterConfigs.bloodbursterAttackWindup,
+            BloodbursterEntity.BITE_IMPACT_TICK
         );
     }
 }

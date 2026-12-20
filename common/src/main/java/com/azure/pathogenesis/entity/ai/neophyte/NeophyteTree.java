@@ -21,9 +21,13 @@ import com.azure.pathogenesis.entity.ai.common.WindupMeleeAction;
 import com.azure.pathogenesis.entity.ai.neomorph.InvestigateSoundAction;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.IntSupplier;
+
 public final class NeophyteTree {
 
     public static final String MELEE_COOLDOWN = "neophyte_melee_cd";
+
+    public static final String TAIL_COOLDOWN = "neophyte_tail_cd";
 
     private NeophyteTree() {}
 
@@ -90,25 +94,61 @@ public final class NeophyteTree {
     }
 
     private static @NotNull PathogenHuntNode<NeophyteEntity, NeophyteGoal> getHunt() {
-        var melee = new WindupMeleeAction<NeophyteEntity, NeophyteGoal>(
-            "neophyte_slash",
-            22,
-            () -> config().neophyteAttackWindup,
-            1.2D,
+        var rightClaw = attack(
+            NeophyteEntity.Attack.RIGHT_CLAW,
             MELEE_COOLDOWN,
-            () -> config().neophyteAttackCooldown,
-            NeophyteEntity::onSlash
+            () -> config().neophyteAttackCooldown
+        );
+        var leftClaw = attack(
+            NeophyteEntity.Attack.LEFT_CLAW,
+            MELEE_COOLDOWN,
+            () -> config().neophyteAttackCooldown
+        );
+        var tailSweep = attack(
+            NeophyteEntity.Attack.TAIL_SWEEP,
+            TAIL_COOLDOWN,
+            () -> config().neophyteAttackCooldown * 3
         );
         var rush = new RushTargetAction<NeophyteEntity, NeophyteGoal>("neophyte_rush", 15, 1.3D, 8, 80);
 
         return new PathogenHuntNode<>(
             NeophyteGoal.HUNT,
             (agent, target, blackboard, cooldowns) -> {
-                if (melee.canStart(agent, target) && !cooldowns.isOnCooldown(MELEE_COOLDOWN)) {
-                    return melee;
+                var clawRange = rightClaw.canStart(agent, target);
+                if (
+                    !cooldowns.isOnCooldown(TAIL_COOLDOWN) && tailSweep.canStart(agent, target)
+                        && (!clawRange || agent.getRandom().nextInt(4) == 0)
+                ) {
+                    return tailSweep;
+                }
+                if (clawRange && !cooldowns.isOnCooldown(MELEE_COOLDOWN)) {
+                    return agent.clawFor(target) == NeophyteEntity.Attack.RIGHT_CLAW ? rightClaw : leftClaw;
                 }
                 return rush;
             }
         );
+    }
+
+    private static int windup(NeophyteEntity.Attack attack) {
+        return Math.max(config().neophyteAttackWindup, attack.impactTick());
+    }
+
+    private static WindupMeleeAction<NeophyteEntity, NeophyteGoal> attack(
+        NeophyteEntity.Attack attack,
+        String cooldownKey,
+        IntSupplier cooldown
+    ) {
+        return new WindupMeleeAction<NeophyteEntity, NeophyteGoal>(
+            "neophyte_" + attack.animation(),
+            22,
+            () -> windup(attack),
+            attack.reach(),
+            cooldownKey,
+            cooldown,
+            (agent, target) -> agent.beginAttack(attack)
+        ).recovery(() -> Math.max(0, attack.lengthTicks() - windup(attack)))
+            .strikeWindow(3)
+            .contact((agent, target, fallback) -> agent.attackConnects(attack, target, fallback))
+            .strike((agent, target) -> agent.strike(attack, target));
     }
 }

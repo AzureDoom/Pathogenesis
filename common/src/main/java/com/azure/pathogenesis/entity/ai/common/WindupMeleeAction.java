@@ -11,9 +11,15 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
 public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenAction<E, G> {
+
+    @FunctionalInterface
+    public interface Contact<E> {
+        boolean test(E agent, LivingEntity target, BooleanSupplier fallback);
+    }
 
     private final IntSupplier windup;
 
@@ -25,7 +31,24 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
 
     private final BiConsumer<E, LivingEntity> onStart;
 
+    private IntSupplier recovery = () -> 0;
+
+    private int strikeWindow;
+
+    private Contact<E> contact;
+
+    private BiConsumer<E, LivingEntity> strike = (agent, target) -> {
+        agent.swing(InteractionHand.MAIN_HAND);
+        agent.doHurtTarget(target);
+    };
+
     private int ticks;
+
+    private int windupTicks;
+
+    private int totalTicks;
+
+    private boolean resolved;
 
     public WindupMeleeAction(
         String name,
@@ -42,6 +65,26 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
         this.cooldownKey = cooldownKey;
         this.cooldown = cooldown;
         this.onStart = onStart;
+    }
+
+    public WindupMeleeAction<E, G> recovery(IntSupplier recovery) {
+        this.recovery = recovery;
+        return this;
+    }
+
+    public WindupMeleeAction<E, G> strikeWindow(int ticks) {
+        this.strikeWindow = Math.max(0, ticks);
+        return this;
+    }
+
+    public WindupMeleeAction<E, G> contact(Contact<E> contact) {
+        this.contact = contact;
+        return this;
+    }
+
+    public WindupMeleeAction<E, G> strike(BiConsumer<E, LivingEntity> strike) {
+        this.strike = strike;
+        return this;
     }
 
     public String cooldownKey() {
@@ -61,9 +104,20 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
         return agent.distanceToSqr(target) <= r * r;
     }
 
+    private boolean connects(E agent, LivingEntity target) {
+        if (!agent.hasLineOfSight(target)) {
+            return false;
+        }
+        BooleanSupplier fallback = () -> inReach(agent, target, 0.35D);
+        return contact == null ? fallback.getAsBoolean() : contact.test(agent, target, fallback);
+    }
+
     @Override
     public void start(E agent, Blackboard blackboard, CooldownTracker cooldowns) {
         ticks = 0;
+        resolved = false;
+        windupTicks = Math.max(1, windup.getAsInt());
+        totalTicks = windupTicks + Math.max(strikeWindow, recovery.getAsInt());
         var target = blackboard.get(CommonBlackboardKeys.TARGET);
         if (target != null) {
             onStart.accept(agent, target);
@@ -74,24 +128,38 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
     public ActionOutcome<G> tick(E agent, Blackboard blackboard, CooldownTracker cooldowns) {
         var target = blackboard.get(CommonBlackboardKeys.TARGET);
         if (target == null || !target.isAlive()) {
+            if (resolved) {
+                return CortexGlue.done();
+            }
             cooldowns.set(cooldownKey, missCooldown());
             return CortexGlue.failed(PlanFailureReason.FAILED_TARGET_LOST, agent.blockPosition());
         }
         agent.getLookControl().setLookAt(target, 60.0F, 60.0F);
-        if (!inReach(agent, target)) {
-            agent.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.2D);
+        ticks++;
+        if (!resolved) {
+            if (ticks < windupTicks) {
+                if (!inReach(agent, target)) {
+                    agent.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.2D);
+                }
+                return CortexGlue.running();
+            }
+            agent.getNavigation().stop();
+            if (connects(agent, target)) {
+                strike.accept(agent, target);
+                cooldowns.set(cooldownKey, cooldown.getAsInt());
+                resolved = true;
+            } else if (ticks >= windupTicks + strikeWindow) {
+                cooldowns.set(cooldownKey, missCooldown());
+                resolved = true;
+            } else {
+                return CortexGlue.running();
+            }
         }
-        if (++ticks < windup.getAsInt()) {
-            return CortexGlue.running();
+        if (ticks >= totalTicks) {
+            return CortexGlue.done();
         }
-        if (inReach(agent, target, 0.35D) && agent.hasLineOfSight(target)) {
-            agent.swing(InteractionHand.MAIN_HAND);
-            agent.doHurtTarget(target);
-            cooldowns.set(cooldownKey, cooldown.getAsInt());
-        } else {
-            cooldowns.set(cooldownKey, missCooldown());
-        }
-        return CortexGlue.done();
+        agent.getNavigation().stop();
+        return CortexGlue.running();
     }
 
     private int missCooldown() {

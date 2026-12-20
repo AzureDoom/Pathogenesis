@@ -9,12 +9,18 @@ import com.azure.pathogenesis.entity.ai.common.*;
 import com.azure.pathogenesis.entity.ai.neophyte.NeophyteGoal;
 import com.azure.pathogenesis.entity.ai.neophyte.NeophyteGoalPlanner;
 import com.azure.pathogenesis.entity.ai.neophyte.NeophyteTree;
-import com.azure.pathogenesis.entity.anim.AnimationDriver;
+import com.azure.pathogenesis.entity.anim.PathogenAnimationDispatcher;
 import com.azure.pathogenesis.registry.PathogenEntities;
 import com.azure.pathogenesis.registry.PathogenSounds;
 import com.azure.pathogenesis.registry.PathogenTags;
+import mod.azure.azurelib.common.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.common.hitbox.AzHitboxSet;
+import mod.azure.azurelib.common.hitbox.AzHitboxes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,11 +33,62 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
-public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, NeophyteGoal> implements HearingMob, ScentFollower {
+import java.util.function.BooleanSupplier;
+
+public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, NeophyteGoal> implements HearingMob, ScentFollower, AzHitboxHolder {
+
+    public static final String TAIL_TAG = "tail";
+
+    public enum Attack {
+
+        RIGHT_CLAW("attack_right", 8, 19, "right_claw", 1.2D),
+        LEFT_CLAW("attack_left", 8, 19, "left_claw", 1.2D),
+        TAIL_SWEEP("attack_tail", 10, 23, null, 2.0D);
+
+        private final String animation;
+
+        private final int impactTick;
+
+        private final int lengthTicks;
+
+        private final String hitbox;
+
+        private final double reach;
+
+        Attack(String animation, int impactTick, int lengthTicks, String hitbox, double reach) {
+            this.animation = animation;
+            this.impactTick = impactTick;
+            this.lengthTicks = lengthTicks;
+            this.hitbox = hitbox;
+            this.reach = reach;
+        }
+
+        public String animation() {
+            return animation;
+        }
+
+        public int impactTick() {
+            return impactTick;
+        }
+
+        public int lengthTicks() {
+            return lengthTicks;
+        }
+
+        public double reach() {
+            return reach;
+        }
+    }
+
+    private static final AzHitboxSet HITBOXES = createHitboxes();
 
     private final HearingState<NeophyteEntity> hearing = new HearingState<>(this);
 
-    private final AnimationDriver animations = new AnimationDriver("neophyte");
+    private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.16D)
+        .withFidget("idle_look_around", 92)
+        .withFidget("idle_sniff", 104)
+        .withFidget("idle_sit", 144)
+        .fidgetWhen(() -> !this.runtime.getBlackboard().has(CommonBlackboardKeys.TARGET));
 
     private final ScentTracker scent = new ScentTracker();
 
@@ -141,10 +198,97 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
         return scent;
     }
 
-    @SuppressWarnings("unused")
-    public void onSlash(LivingEntity target) {
-        animations.playOnce(this, "attack", 12);
-        playSound(PathogenSounds.NEOMORPH_ATTACK.get(), 0.8F, getVoicePitch());
+    private static AzHitboxSet createHitboxes() {
+        var builder = AzHitboxSet.builder()
+            .add("head", "gHead", h -> h.damageMultiplier(1.5F).tag("weak_point"))
+            .add("neck", "gNeck", h -> h.inflate(0.5F))
+            .add("chest", "gChest", h -> h.inflate(0.25F))
+            .add("stomach", "gStomach", h -> h.inflate(0.5F))
+            .add("waist", "gWaist", h -> h.inflate(0.25F))
+            .add("right_bicep", "gRightBicep", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("right_forearm", "gRightForearm", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("right_hand", "gRightHand", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("left_bicep", "gLeftBicep", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("left_forearm", "gLeftForearm", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("left_hand", "gLeftHand", h -> h.inflate(0.5F).damageMultiplier(0.85F))
+            .add("right_thigh", "gRightThigh", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add("right_shin", "gRightShin", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add("right_ankle", "gRightAnkle", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add("left_thigh", "gLeftThigh", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add("left_shin", "gLeftShin", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add("left_ankle", "gLeftAnkle", h -> h.inflate(0.25F).damageMultiplier(0.85F))
+            .add(
+                Attack.RIGHT_CLAW.hitbox,
+                "gRightHand",
+                h -> h.anchor().size(4.0F, 7.0F, 4.0F).offset(0.0F, -2.5F, 0.0F)
+            )
+            .add(
+                Attack.LEFT_CLAW.hitbox,
+                "gLeftHand",
+                h -> h.anchor().size(4.0F, 7.0F, 4.0F).offset(0.0F, -2.5F, 0.0F)
+            );
+        for (int i = 1; i <= 8; i++) {
+            var bone = i == 1 ? "gTail" : "gTail" + i;
+            var inflate = i == 8 ? 1.0F : 0.75F;
+            builder.add("tail_" + i, bone, h -> h.inflate(inflate).damageMultiplier(0.75F).tag(TAIL_TAG));
+        }
+        return builder.build();
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
+    }
+
+    public Attack clawFor(LivingEntity target) {
+        var yaw = yBodyRot * Mth.DEG_TO_RAD;
+        var forwardX = -Mth.sin(yaw);
+        var forwardZ = Mth.cos(yaw);
+        var side = forwardX * (target.getZ() - getZ()) - forwardZ * (target.getX() - getX());
+        if (Math.abs(side) < 0.15D) {
+            return getRandom().nextBoolean() ? Attack.RIGHT_CLAW : Attack.LEFT_CLAW;
+        }
+        return side > 0.0D ? Attack.RIGHT_CLAW : Attack.LEFT_CLAW;
+    }
+
+    public void beginAttack(Attack attack) {
+        animations.playOnce(attack.animation(), attack.lengthTicks());
+        var pitch = attack == Attack.TAIL_SWEEP ? getVoicePitch() - 0.25F : getVoicePitch();
+        playSound(PathogenSounds.NEOMORPH_ATTACK.get(), 0.8F, pitch);
+    }
+
+    public boolean attackConnects(Attack attack, LivingEntity target, BooleanSupplier fallback) {
+        var area = target.getBoundingBox().inflate(0.35D);
+        if (attack == Attack.TAIL_SWEEP) {
+            var tail = AzHitboxes.getActiveHitboxes(this, hitbox -> hitbox.hasTag(TAIL_TAG));
+            if (tail.isEmpty()) {
+                return fallback.getAsBoolean();
+            }
+            for (var hit : tail) {
+                if (hit.box().intersects(area)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        var claw = AzHitboxes.getWorldBox(this, attack.hitbox);
+        if (claw == null) {
+            return fallback.getAsBoolean();
+        }
+        return claw.intersects(area);
+    }
+
+    public void strike(Attack attack, LivingEntity target) {
+        swing(attack == Attack.LEFT_CLAW ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        if (doHurtTarget(target) && attack == Attack.TAIL_SWEEP) {
+            target.knockback(0.9D, getX() - target.getX(), getZ() - target.getZ());
+        }
+    }
+
+    @Override
+    public void startSeenByPlayer(@NotNull ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        animations.resync();
     }
 
     @Override
@@ -157,15 +301,7 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
             return;
         }
         tickBrain(() -> runtime.getBlackboard().has(CommonBlackboardKeys.TARGET) || scent.consumeNew());
-        animations.tickLoop(this, locomotionAnimation());
-    }
-
-    private String locomotionAnimation() {
-        var speedSqr = getDeltaMovement().horizontalDistanceSqr();
-        if (speedSqr < 1.0E-4D) {
-            return "idle";
-        }
-        return speedSqr > 0.025D ? "run" : "walk";
+        animations.tick();
     }
 
     @Override

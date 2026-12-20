@@ -50,7 +50,8 @@ public final class PathogenEntities {
     public static final Supplier<EntityType<NeophyteEntity>> NEOPHYTE = register(
         "neophyte",
         () -> EntityType.Builder.of(NeophyteEntity::new, MobCategory.MONSTER)
-            .sized(0.7F, 1.6F)
+            .sized(0.75F, 1.8F)
+            .eyeHeight(1.6F)
             .clientTrackingRange(10)
             .build(Pathogenesis.id("neophyte").toString())
     );

@@ -16,8 +16,12 @@ import com.azure.pathogenesis.entity.anim.PathogenAnimationDispatcher;
 import com.azure.pathogenesis.registry.PathogenEntities;
 import com.azure.pathogenesis.registry.PathogenSounds;
 import com.azure.pathogenesis.registry.PathogenTags;
+import mod.azure.azurelib.common.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.common.hitbox.AzHitboxSet;
+import mod.azure.azurelib.common.hitbox.AzHitboxes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -34,7 +38,21 @@ import net.minecraft.world.level.LightLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, BloodbursterGoal> implements ScentFollower {
+import java.util.function.BooleanSupplier;
+
+public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, BloodbursterGoal> implements ScentFollower, AzHitboxHolder {
+
+    public static final int ATTACK_ANIMATION_TICKS = 18;
+
+    public static final int BITE_IMPACT_TICK = 7;
+
+    public static final String JAWS_HITBOX = "jaws";
+
+    public static final String TAIL_TAG = "tail";
+
+    private static final int SPAWN_ANIMATION_TICKS = 40;
+
+    private static final AzHitboxSet HITBOXES = createHitboxes();
 
     private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.12D);
 
@@ -115,7 +133,47 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
     }
 
     public void markEmerged() {
-        this.emergeTicks = 20;
+        this.emergeTicks = SPAWN_ANIMATION_TICKS;
+    }
+
+    private static AzHitboxSet createHitboxes() {
+        var builder = AzHitboxSet.builder()
+            .add("head", "gHead", h -> h.damageMultiplier(1.75F).tag("weak_point"))
+            .add("neck", "gNeck", h -> h.inflate(0.5F))
+            .add("chest", "gChest", h -> h.inflate(0.25F))
+            .add("gut", "gGut", h -> h.inflate(0.5F))
+            .add("waist", "gWaist", h -> h.inflate(0.25F))
+            .add("left_bicep", "gLeftBicep", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("left_forearm", "gLeftForearm", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("right_bicep", "gRightBicep", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("right_forearm", "gRightForearm", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("left_thigh", "gLeftThigh", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("left_shin", "gLeftShin", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("right_thigh", "gRightThigh", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add("right_shin", "gRightShin", h -> h.inflate(0.4F).damageMultiplier(0.85F))
+            .add(JAWS_HITBOX, "gHead", h -> h.anchor().inflate(1.5F));
+        for (int i = 1; i <= 8; i++) {
+            var bone = i == 1 ? "gTail" : "gTail" + i;
+            builder.add("tail_" + i, bone, h -> h.inflate(0.75F).damageMultiplier(0.75F).tag(TAIL_TAG));
+        }
+        return builder.build();
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return HITBOXES;
+    }
+
+    public boolean biteConnects(LivingEntity target, BooleanSupplier fallback) {
+        var jaws = AzHitboxes.getWorldBox(this, JAWS_HITBOX);
+        if (jaws == null) {
+            return fallback.getAsBoolean();
+        }
+        return jaws.intersects(target.getBoundingBox().inflate(0.25D));
+    }
+
+    public void beginBite() {
+        animations.playOnce("attack", ATTACK_ANIMATION_TICKS);
     }
 
     public PathogenAnimationDispatcher animations() {
@@ -134,10 +192,11 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
             return;
         }
         if (emergeTicks > 0) {
-            if (emergeTicks-- == 20) {
-                animations.playOnce("emerge", 20);
+            if (emergeTicks-- == SPAWN_ANIMATION_TICKS) {
+                animations.playOnce("spawn", SPAWN_ANIMATION_TICKS);
             }
             getNavigation().stop();
+            animations.tick();
             return;
         }
         if (tickGrowth((ServerLevel) level())) {
@@ -150,6 +209,12 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
                 || scent.consumeNew();
         });
         animations.tick();
+    }
+
+    @Override
+    public void startSeenByPlayer(@NotNull ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        animations.resync();
     }
 
     @Override
