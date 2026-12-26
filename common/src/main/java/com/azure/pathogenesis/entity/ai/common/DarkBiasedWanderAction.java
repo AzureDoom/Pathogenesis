@@ -2,7 +2,6 @@ package com.azure.pathogenesis.entity.ai.common;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.phys.Vec3;
 
 public class DarkBiasedWanderAction<E extends PathfinderMob, G> extends RoamAction<E, G> {
@@ -19,7 +18,7 @@ public class DarkBiasedWanderAction<E extends PathfinderMob, G> extends RoamActi
         Vec3 best = null;
         var bestLight = Integer.MAX_VALUE;
         for (var i = 0; i < 4; i++) {
-            var candidate = DefaultRandomPos.getPos(agent, range, 4);
+            var candidate = SurfaceDestinations.random(agent, range, 4);
             if (candidate == null) {
                 continue;
             }

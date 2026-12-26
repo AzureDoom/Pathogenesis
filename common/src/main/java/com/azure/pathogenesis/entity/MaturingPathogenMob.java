@@ -13,8 +13,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
@@ -33,7 +33,7 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
 
     private float prevDisplayedGrowth;
 
-    protected MaturingPathogenMob(EntityType<? extends Monster> type, Level level) {
+    protected MaturingPathogenMob(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
     }
 
@@ -102,6 +102,10 @@ public abstract class MaturingPathogenMob<SELF extends MaturingPathogenMob<SELF,
         ticksSinceFed++;
         var growth = getGrowth() + (ticksSinceFed < HUNGER_TICKS ? 2 : 1);
         if (growth >= growthTime()) {
+            if (isCompact()) {
+                entityData.set(GROWTH, growthTime());
+                return false;
+            }
             mature(level);
             return true;
         }

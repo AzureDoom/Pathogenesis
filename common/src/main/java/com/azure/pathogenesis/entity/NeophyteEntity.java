@@ -31,6 +31,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.BooleanSupplier;
@@ -38,6 +39,8 @@ import java.util.function.BooleanSupplier;
 public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, NeophyteGoal> implements HearingMob, ScentFollower, AzHitboxHolder {
 
     public static final String TAIL_TAG = "tail";
+
+    private static final double MAX_CRAWL_SPEED = 0.24D;
 
     public enum Attack {
 
@@ -84,7 +87,8 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
 
     private final HearingState<NeophyteEntity> hearing = new HearingState<>(this);
 
-    private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.16D)
+    private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.115D)
+        .crawlingWith(PathogenAnimationDispatcher.RUN, 3.5D)
         .withFidget("idle_look_around", 92)
         .withFidget("idle_sniff", 104)
         .withFidget("idle_sit", 144)
@@ -92,7 +96,7 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
 
     private final ScentTracker scent = new ScentTracker();
 
-    public NeophyteEntity(EntityType<? extends Monster> type, Level level) {
+    public NeophyteEntity(EntityType<? extends NeophyteEntity> type, Level level) {
         super(type, level);
         this.xpReward = 10;
         this.probes.add(agent -> CortexGlue.healthFraction(agent) <= PathogenBlackboardKeys.RETREAT_HEALTH);
@@ -139,6 +143,16 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
             .add(Attributes.FOLLOW_RANGE, config.neophyteHostileRange * 1.25D)
             .add(Attributes.STEP_HEIGHT, 1.0D)
             .add(Attributes.SAFE_FALL_DISTANCE, 5.0D);
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
+    }
+
+    @Override
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
     }
 
     @Override
@@ -240,6 +254,11 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
         return HITBOXES;
     }
 
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
+    }
+
     public Attack clawFor(LivingEntity target) {
         var yaw = yBodyRot * Mth.DEG_TO_RAD;
         var forwardX = -Mth.sin(yaw);
@@ -258,6 +277,9 @@ public class NeophyteEntity extends MaturingPathogenMob<NeophyteEntity, Neophyte
     }
 
     public boolean attackConnects(Attack attack, LivingEntity target, BooleanSupplier fallback) {
+        if (isClinging()) {
+            return fallback.getAsBoolean();
+        }
         var area = target.getBoundingBox().inflate(0.35D);
         if (attack == Attack.TAIL_SWEEP) {
             var tail = AzHitboxes.getActiveHitboxes(this, hitbox -> hitbox.hasTag(TAIL_TAG));

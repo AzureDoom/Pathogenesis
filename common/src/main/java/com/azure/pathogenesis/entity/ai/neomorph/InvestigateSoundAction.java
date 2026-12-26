@@ -18,15 +18,18 @@ public class InvestigateSoundAction<E extends PathfinderMob & SoundListener, G> 
 
     private final int priority;
 
+    private final double speed;
+
     private BlockPos destination;
 
     private int ticks;
 
     private int arrivedTicks = -1;
 
-    public InvestigateSoundAction(String name, int priority) {
+    public InvestigateSoundAction(String name, int priority, double speed) {
         this.name = name;
         this.priority = priority;
+        this.speed = speed;
     }
 
     @Override
@@ -36,7 +39,7 @@ public class InvestigateSoundAction<E extends PathfinderMob & SoundListener, G> 
         arrivedTicks = -1;
         if (destination != null) {
             agent.getNavigation()
-                .moveTo(destination.getX() + 0.5D, destination.getY(), destination.getZ() + 0.5D, 1.0D);
+                .moveTo(destination.getX() + 0.5D, destination.getY(), destination.getZ() + 0.5D, speed);
         }
     }
 

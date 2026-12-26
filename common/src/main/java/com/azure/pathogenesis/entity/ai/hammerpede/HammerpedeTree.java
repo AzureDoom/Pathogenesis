@@ -34,7 +34,8 @@ public final class HammerpedeTree {
         var wander = new ShelterRoamAction("hammerpede_wander", PathogenPriorities.WANDER, 0.85D, 10, 240);
         var listen = new InvestigateSoundAction<HammerpedeEntity, HammerpedeGoal>(
             "hammerpede_investigate_sound",
-            PathogenPriorities.INVESTIGATE_SOUND
+            PathogenPriorities.INVESTIGATE_SOUND,
+            1.0D
         );
         var retreat = new MoveAwayAction<HammerpedeEntity, HammerpedeGoal>(
             "hammerpede_retreat",

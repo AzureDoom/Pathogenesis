@@ -51,7 +51,7 @@ public class PopperEntity extends PathogenMob<PopperEntity, PopperGoal> {
 
     private boolean burst;
 
-    public PopperEntity(EntityType<? extends Monster> type, Level level) {
+    public PopperEntity(EntityType<? extends PopperEntity> type, Level level) {
         super(type, level);
         this.xpReward = 2;
     }

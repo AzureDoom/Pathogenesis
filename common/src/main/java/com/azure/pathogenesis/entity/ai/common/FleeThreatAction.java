@@ -7,7 +7,6 @@ import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,7 +63,7 @@ public class FleeThreatAction<E extends PathfinderMob, G> extends PathogenAction
             return CortexGlue.done();
         }
         if (agent.getNavigation().isDone() || ticks % 20 == 0) {
-            Vec3 away = DefaultRandomPos.getPosAway(agent, (int) safeDistance, 7, threat.position());
+            Vec3 away = SurfaceDestinations.away(agent, (int) safeDistance, 7, threat.position());
             if (away == null) {
                 return CortexGlue.failed(PlanFailureReason.FAILED_NO_PATH, agent.blockPosition());
             }

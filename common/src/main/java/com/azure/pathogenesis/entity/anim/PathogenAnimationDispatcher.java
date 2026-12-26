@@ -1,10 +1,9 @@
 package com.azure.pathogenesis.entity.anim;
 
+import com.azure.pathogenesis.entity.PathogenMob;
 import mod.azure.azurelib.common.animation.dispatch.command.AzCommand;
 import mod.azure.azurelib.common.animation.play_behavior.AzPlayBehavior;
 import mod.azure.azurelib.common.animation.play_behavior.AzPlayBehaviors;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Mob;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,19 +15,15 @@ public class PathogenAnimationDispatcher {
 
     private static final String IDLE = "idle";
 
-    private static final String WALK = "walk";
+    private static final String CRAWL_HOLD = "crawl_hold";
 
-    private static final String RUN = "run";
+    public static final String WALK = "walk";
 
-    private static final double MOVE_START_SPEED = 0.03D;
+    public static final String RUN = "run";
+
+    private static final double MOVE_START_SPEED = 0.02D;
 
     private static final double MOVE_STOP_SPEED = 0.012D;
-
-    private static final double RUN_MODIFIER = 1.15D;
-
-    private static final double WALK_REFERENCE_MODIFIER = 0.9D;
-
-    private static final double RUN_REFERENCE_MODIFIER = 1.35D;
 
     private static final float LOOP_TRANSITION = 4.0F;
 
@@ -43,13 +38,17 @@ public class PathogenAnimationDispatcher {
         int lengthTicks
     ) {}
 
-    private final Mob entity;
+    private final PathogenMob<?, ?> entity;
 
     private final double runSpeed;
 
     private final List<Fidget> fidgets = new ArrayList<>();
 
     private BooleanSupplier fidgetCondition = () -> true;
+
+    private String crawlAnimation = "";
+
+    private double crawlHoldTick;
 
     private double smoothedSpeed;
 
@@ -59,8 +58,6 @@ public class PathogenAnimationDispatcher {
 
     private int pendingTicks;
 
-    private float loopSpeed = 1.0F;
-
     private int lockTicks;
 
     private int fidgetTicks;
@@ -69,7 +66,7 @@ public class PathogenAnimationDispatcher {
 
     private int resyncTicks;
 
-    public PathogenAnimationDispatcher(Mob entity, double runSpeed) {
+    public PathogenAnimationDispatcher(PathogenMob<?, ?> entity, double runSpeed) {
         this.entity = entity;
         this.runSpeed = runSpeed;
     }
@@ -84,6 +81,12 @@ public class PathogenAnimationDispatcher {
         return this;
     }
 
+    public PathogenAnimationDispatcher crawlingWith(String animation, double holdTick) {
+        this.crawlAnimation = animation;
+        this.crawlHoldTick = holdTick;
+        return this;
+    }
+
     public void resync() {
         resyncTicks = RESYNC_DELAY;
     }
@@ -93,12 +96,10 @@ public class PathogenAnimationDispatcher {
     }
 
     public void tick() {
-        var dx = entity.getX() - entity.xo;
-        var dz = entity.getZ() - entity.zo;
-        smoothedSpeed = smoothedSpeed * 0.6D + Math.sqrt(dx * dx + dz * dz) * 0.4D;
+        smoothedSpeed = smoothedSpeed * 0.6D + entity.movedDistance() * 0.4D;
 
         if (resyncTicks > 0 && --resyncTicks == 0 && lockTicks == 0 && fidgetTicks == 0 && !locomotion.isEmpty()) {
-            sendLoop(locomotion, loopSpeed);
+            sendLoop(locomotion);
         }
 
         if (lockTicks > 0) {
@@ -149,24 +150,31 @@ public class PathogenAnimationDispatcher {
         locomotion = "";
         pending = "";
         pendingTicks = 0;
-        send(animation, AzPlayBehaviors.PLAY_ONCE, null, 1.0D, ONE_SHOT_TRANSITION);
+        send(animation, AzPlayBehaviors.PLAY_ONCE, 1.0D, ONE_SHOT_TRANSITION);
     }
 
     private String desiredLocomotion() {
-        var resting = locomotion.isEmpty() || locomotion.equals(IDLE);
+        var crawling = entity.isCompact() && !crawlAnimation.isEmpty();
+        var resting = locomotion.isEmpty() || isResting(locomotion);
         if (smoothedSpeed < (resting ? MOVE_START_SPEED : MOVE_STOP_SPEED)) {
-            return IDLE;
+            return crawling ? CRAWL_HOLD : IDLE;
         }
-        var modifier = entity.getMoveControl().getSpeedModifier();
+        if (crawling) {
+            return crawlAnimation;
+        }
         var threshold = locomotion.equals(RUN) ? runSpeed * 0.8D : runSpeed;
-        return modifier >= RUN_MODIFIER || smoothedSpeed > threshold ? RUN : WALK;
+        return smoothedSpeed > threshold ? RUN : WALK;
+    }
+
+    private static boolean isResting(String animation) {
+        return animation.equals(IDLE) || animation.equals(CRAWL_HOLD);
     }
 
     private int debounceTicks(String next) {
-        if (next.equals(IDLE)) {
+        if (isResting(next)) {
             return 6;
         }
-        return locomotion.equals(IDLE) ? 2 : 4;
+        return isResting(locomotion) ? 2 : 4;
     }
 
     private void switchTo(String animation) {
@@ -174,8 +182,7 @@ public class PathogenAnimationDispatcher {
         pending = "";
         pendingTicks = 0;
         idleTicks = 0;
-        loopSpeed = playbackSpeed(animation);
-        sendLoop(animation, loopSpeed);
+        sendLoop(animation);
     }
 
     private void tickFidgets() {
@@ -188,39 +195,35 @@ public class PathogenAnimationDispatcher {
         var fidget = fidgets.get(entity.getRandom().nextInt(fidgets.size()));
         idleTicks = 0;
         fidgetTicks = fidget.lengthTicks();
-        send(fidget.animation(), AzPlayBehaviors.PLAY_ONCE, null, 1.0D, FIDGET_TRANSITION);
+        send(fidget.animation(), AzPlayBehaviors.PLAY_ONCE, 1.0D, FIDGET_TRANSITION);
     }
 
-    private float playbackSpeed(String animation) {
-        if (animation.equals(IDLE)) {
-            return 1.0F;
+    private void sendLoop(String animation) {
+        if (animation.equals(CRAWL_HOLD)) {
+            AzCommand.controllerBuilder()
+                .playSequence(
+                    CONTROLLER,
+                    sequence -> sequence.queue(
+                        crawlAnimation,
+                        properties -> properties.withPlayBehavior(AzPlayBehaviors.FREEZE_ON_FRAME)
+                            .withTransitionLength(LOOP_TRANSITION)
+                            .withFreezeTickOffset(crawlHoldTick)
+                    )
+                )
+                .build()
+                .sendForEntity(entity);
+            return;
         }
-        var reference = animation.equals(RUN) ? RUN_REFERENCE_MODIFIER : WALK_REFERENCE_MODIFIER;
-        var modifier = Mth.clamp(entity.getMoveControl().getSpeedModifier(), 0.6D, 2.0D);
-        var scale = Math.max(0.25F, entity.getScale());
-        var speed = Mth.clamp(modifier / reference / scale, 0.65D, 1.8D);
-        return Math.round(speed * 20.0D) / 20.0F;
+        send(animation, AzPlayBehaviors.LOOP, null, LOOP_TRANSITION);
     }
 
-    private void sendLoop(String animation, float speed) {
-        send(animation, AzPlayBehaviors.LOOP, speed, null, LOOP_TRANSITION);
-    }
-
-    private void send(
-        String animation,
-        AzPlayBehavior behavior,
-        Float controllerSpeed,
-        Double stageSpeed,
-        float transition
-    ) {
-        var builder = AzCommand.controllerBuilder();
-        if (controllerSpeed != null) {
-            builder.setSpeed(CONTROLLER, controllerSpeed);
-        }
-        builder.playSequence(CONTROLLER, sequence -> sequence.queue(animation, properties -> {
-            var stage = properties.withPlayBehavior(behavior).withTransitionLength(transition);
-            return stageSpeed == null ? stage : stage.withAnimationSpeed(stageSpeed);
-        }));
-        builder.build().sendForEntity(entity);
+    private void send(String animation, AzPlayBehavior behavior, Double stageSpeed, float transition) {
+        AzCommand.controllerBuilder()
+            .playSequence(CONTROLLER, sequence -> sequence.queue(animation, properties -> {
+                var stage = properties.withPlayBehavior(behavior).withTransitionLength(transition);
+                return stageSpeed == null ? stage : stage.withAnimationSpeed(stageSpeed);
+            }))
+            .build()
+            .sendForEntity(entity);
     }
 }

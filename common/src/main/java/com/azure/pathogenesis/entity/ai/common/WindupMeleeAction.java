@@ -6,6 +6,7 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import com.azure.azurecortex.runtime.InterruptCategory;
+import com.azure.pathogenesis.entity.PathogenMob;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -18,6 +19,7 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
 
     @FunctionalInterface
     public interface Contact<E> {
+
         boolean test(E agent, LivingEntity target, BooleanSupplier fallback);
     }
 
@@ -34,6 +36,8 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
     private IntSupplier recovery = () -> 0;
 
     private int strikeWindow;
+
+    private double approachSpeed = 1.2D;
 
     private Contact<E> contact;
 
@@ -74,6 +78,11 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
 
     public WindupMeleeAction<E, G> strikeWindow(int ticks) {
         this.strikeWindow = Math.max(0, ticks);
+        return this;
+    }
+
+    public WindupMeleeAction<E, G> approachSpeed(double speed) {
+        this.approachSpeed = speed;
         return this;
     }
 
@@ -135,12 +144,13 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
             return CortexGlue.failed(PlanFailureReason.FAILED_TARGET_LOST, agent.blockPosition());
         }
         agent.getLookControl().setLookAt(target, 60.0F, 60.0F);
+        if (agent instanceof PathogenMob<?, ?> mob && mob.canClimbSurfaces()) {
+            mob.faceTarget(target);
+        }
         ticks++;
         if (!resolved) {
             if (ticks < windupTicks) {
-                if (!inReach(agent, target)) {
-                    agent.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.2D);
-                }
+                approach(agent, target);
                 return CortexGlue.running();
             }
             agent.getNavigation().stop();
@@ -160,6 +170,19 @@ public class WindupMeleeAction<E extends PathfinderMob, G> extends PathogenActio
         }
         agent.getNavigation().stop();
         return CortexGlue.running();
+    }
+
+    private void approach(E agent, LivingEntity target) {
+        var reached = inReach(agent, target);
+        if (!SurfaceDestinations.canClimb(agent)) {
+            if (!reached) {
+                agent.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), approachSpeed);
+            }
+        } else if (reached) {
+            agent.getNavigation().stop();
+        } else {
+            agent.getNavigation().moveTo(target, approachSpeed);
+        }
     }
 
     private int missCooldown() {

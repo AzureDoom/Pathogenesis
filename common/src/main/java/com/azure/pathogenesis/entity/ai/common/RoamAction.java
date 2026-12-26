@@ -4,8 +4,8 @@ import com.azure.azurecortex.api.action.ActionOutcome;
 import com.azure.azurecortex.api.blackboard.Blackboard;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.phys.Vec3;
 
 public class RoamAction<E extends PathfinderMob, G> extends PathogenAction<E, G> {
@@ -35,12 +35,22 @@ public class RoamAction<E extends PathfinderMob, G> extends PathogenAction<E, G>
     }
 
     protected Vec3 findDestination(E agent) {
-        return DefaultRandomPos.getPos(agent, horizontalRange, 7);
+        return SurfaceDestinations.random(agent, horizontalRange, 7);
     }
 
     private boolean pickDestination(E agent) {
         var destination = findDestination(agent);
-        return destination != null && agent.getNavigation().moveTo(destination.x, destination.y, destination.z, speed);
+        if (destination == null) {
+            return false;
+        }
+        if (agent.getNavigation() instanceof SurfacePathNavigation surfaces) {
+            return surfaces.moveTo(
+                BlockPos.containing(destination),
+                speed,
+                SurfaceDestinations.randomStyle(agent.getRandom())
+            );
+        }
+        return agent.getNavigation().moveTo(destination.x, destination.y, destination.z, speed);
     }
 
     @Override

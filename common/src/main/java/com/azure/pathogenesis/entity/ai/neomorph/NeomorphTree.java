@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.behavior.composite.PrioritySelector;
 import com.azure.azurecortex.behavior.decorator.Condition;
 import com.azure.azurecortex.behavior.leaf.ActionNode;
-import com.azure.azurecortex.navigation.astar.AStarPathfinder;
 import com.azure.pathogenesis.Pathogenesis;
 import com.azure.pathogenesis.config.PathogenesisConfig;
 import com.azure.pathogenesis.entity.NeomorphEntity;
@@ -25,17 +24,17 @@ public final class NeomorphTree {
     public static BehaviorNode<NeomorphEntity, NeomorphGoal> create() {
         var idle = new IdleAction<NeomorphEntity, NeomorphGoal>();
         var roam = new DarkBiasedWanderAction<NeomorphEntity, NeomorphGoal>("neomorph_roam", 5, 0.9D, 24, 200);
-        var listen = new InvestigateSoundAction<NeomorphEntity, NeomorphGoal>("neomorph_investigate_sound", 7);
+        var listen = new InvestigateSoundAction<NeomorphEntity, NeomorphGoal>("neomorph_investigate_sound", 7, 1.0D);
         var sniff = new InvestigateScentAction<NeomorphEntity, NeomorphGoal>(
             "neomorph_investigate_scent",
             PathogenPriorities.INVESTIGATE_SCENT,
             0.95D
         );
         var investigate = new InvestigateLastSeenTargetAction<NeomorphEntity, NeomorphGoal>(
-            AStarPathfinder.INSTANCE,
+            SurfaceDestinations::directRoute,
             1.1D,
             2,
-            60,
+            100,
             160,
             60,
             0.02D,
@@ -106,7 +105,7 @@ public final class NeomorphTree {
                     return melee;
                 }
                 if (
-                    distSqr >= 9.0D && distSqr <= 64.0D && agent.onGround()
+                    distSqr >= 9.0D && distSqr <= 64.0D && agent.canLeap()
                         && !cooldowns.isOnCooldown(PathogenBlackboardKeys.COOLDOWN) && agent.hasLineOfSight(target)
                 ) {
                     return leap;

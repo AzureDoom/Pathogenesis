@@ -6,6 +6,7 @@ import com.azure.pathogenesis.entity.NeomorphEntity;
 import mod.azure.azurelib.common.render.entity.AzEntityRenderer;
 import mod.azure.azurelib.common.render.entity.AzEntityRendererConfig;
 import mod.azure.azurelib.common.render.lod.AzLodConfig;
+import mod.azure.ovomorphosis.client.XenoModelRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 public class NeomorphRenderer extends AzEntityRenderer<NeomorphEntity> {
@@ -17,6 +18,7 @@ public class NeomorphRenderer extends AzEntityRenderer<NeomorphEntity> {
                 PathogenResources.NEOMORPH.texture()
             )
                 .setAnimatorProvider(PathogenEntityAnimator::new)
+                .setModelRenderer(XenoModelRenderer::new)
                 .withLodConfig(AzLodConfig.DEFAULT)
                 .build(),
             context

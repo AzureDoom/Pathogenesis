@@ -27,21 +27,21 @@ public final class BloodbursterTree {
         var wander = new DarkBiasedWanderAction<BloodbursterEntity, BloodbursterGoal>(
             "bloodburster_wander",
             5,
-            0.9D,
+            0.4D,
             8,
-            120
+            200
         );
         var sniff = new InvestigateScentAction<BloodbursterEntity, BloodbursterGoal>(
             "bloodburster_investigate_scent",
             PathogenPriorities.INVESTIGATE_SCENT,
-            1.0D
+            0.67D
         );
         var cover = new SeekCoverAction(PathogenPriorities.SEEK_COVER);
         var flee = new FleeThreatAction<BloodbursterEntity, BloodbursterGoal>(
             "bloodburster_flee",
             PathogenPriorities.FLEE,
             bb -> bb.get(PathogenBlackboardKeys.THREAT),
-            1.5D,
+            0.9D,
             14.0D,
             160,
             null,
@@ -73,7 +73,7 @@ public final class BloodbursterTree {
     }
 
     private static @NotNull PathogenHuntNode<BloodbursterEntity, BloodbursterGoal> getFeed() {
-        var chase = new RushTargetAction<BloodbursterEntity, BloodbursterGoal>("bloodburster_chase", 15, 1.35D, 8, 60);
+        var chase = new RushTargetAction<BloodbursterEntity, BloodbursterGoal>("bloodburster_chase", 15, 0.88D, 8, 60);
         var bite = new WindupMeleeAction<BloodbursterEntity, BloodbursterGoal>(
             "bloodburster_bite",
             PathogenPriorities.MELEE,
@@ -84,6 +84,7 @@ public final class BloodbursterTree {
             (agent, target) -> agent.beginBite()
         ).recovery(() -> Math.max(0, BloodbursterEntity.ATTACK_ANIMATION_TICKS - biteWindup()))
             .strikeWindow(3)
+            .approachSpeed(0.8D)
             .contact(BloodbursterEntity::biteConnects);
         return new PathogenHuntNode<>(
             BloodbursterGoal.FEED,

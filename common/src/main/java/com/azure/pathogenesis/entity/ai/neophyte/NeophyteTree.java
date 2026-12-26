@@ -7,7 +7,6 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.behavior.composite.PrioritySelector;
 import com.azure.azurecortex.behavior.decorator.Condition;
 import com.azure.azurecortex.behavior.leaf.ActionNode;
-import com.azure.azurecortex.navigation.astar.AStarPathfinder;
 import com.azure.pathogenesis.Pathogenesis;
 import com.azure.pathogenesis.config.PathogenesisConfig;
 import com.azure.pathogenesis.entity.NeophyteEntity;
@@ -17,6 +16,7 @@ import com.azure.pathogenesis.entity.ai.common.MoveAwayAction;
 import com.azure.pathogenesis.entity.ai.common.PathogenHuntNode;
 import com.azure.pathogenesis.entity.ai.common.PathogenPriorities;
 import com.azure.pathogenesis.entity.ai.common.RushTargetAction;
+import com.azure.pathogenesis.entity.ai.common.SurfaceDestinations;
 import com.azure.pathogenesis.entity.ai.common.WindupMeleeAction;
 import com.azure.pathogenesis.entity.ai.neomorph.InvestigateSoundAction;
 import org.jetbrains.annotations.NotNull;
@@ -37,18 +37,18 @@ public final class NeophyteTree {
 
     public static BehaviorNode<NeophyteEntity, NeophyteGoal> create() {
         var idle = new IdleAction<NeophyteEntity, NeophyteGoal>();
-        var roam = new DarkBiasedWanderAction<NeophyteEntity, NeophyteGoal>("neophyte_roam", 5, 0.9D, 16, 160);
-        var listen = new InvestigateSoundAction<NeophyteEntity, NeophyteGoal>("neophyte_investigate_sound", 7);
+        var roam = new DarkBiasedWanderAction<NeophyteEntity, NeophyteGoal>("neophyte_roam", 5, 0.53D, 16, 240);
+        var listen = new InvestigateSoundAction<NeophyteEntity, NeophyteGoal>("neophyte_investigate_sound", 7, 0.92D);
         var sniff = new InvestigateScentAction<NeophyteEntity, NeophyteGoal>(
             "neophyte_investigate_scent",
             PathogenPriorities.INVESTIGATE_SCENT,
-            1.0D
+            0.92D
         );
         var investigate = new InvestigateLastSeenTargetAction<NeophyteEntity, NeophyteGoal>(
-            AStarPathfinder.INSTANCE,
-            1.05D,
+            SurfaceDestinations::directRoute,
+            0.92D,
             2,
-            60,
+            100,
             120,
             60,
             0.02D,
@@ -58,7 +58,7 @@ public final class NeophyteTree {
         var retreat = new MoveAwayAction<NeophyteEntity, NeophyteGoal>(
             "neophyte_retreat",
             NeophyteEntity::retreatFrom,
-            1.35D,
+            1.13D,
             20.0D,
             15,
             160,
@@ -109,7 +109,7 @@ public final class NeophyteTree {
             TAIL_COOLDOWN,
             () -> config().neophyteAttackCooldown * 3
         );
-        var rush = new RushTargetAction<NeophyteEntity, NeophyteGoal>("neophyte_rush", 15, 1.3D, 8, 80);
+        var rush = new RushTargetAction<NeophyteEntity, NeophyteGoal>("neophyte_rush", 15, 1.09D, 8, 80);
 
         return new PathogenHuntNode<>(
             NeophyteGoal.HUNT,
@@ -148,6 +148,7 @@ public final class NeophyteTree {
             (agent, target) -> agent.beginAttack(attack)
         ).recovery(() -> Math.max(0, attack.lengthTicks() - windup(attack)))
             .strikeWindow(3)
+            .approachSpeed(0.92D)
             .contact((agent, target, fallback) -> agent.attackConnects(attack, target, fallback))
             .strike((agent, target) -> agent.strike(attack, target));
     }

@@ -8,8 +8,13 @@ import com.azure.azurecortex.api.blackboard.CommonBlackboardKeys;
 import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import com.azure.pathogenesis.entity.NeomorphEntity;
+import com.azure.pathogenesis.entity.ai.common.SurfacePathNavigation;
+import mod.azure.ovomorphosis.ai.crawl.SurfaceRouteStyle;
+import net.minecraft.world.entity.LivingEntity;
 
 public class StalkTargetAction implements Action<NeomorphEntity, NeomorphGoal> {
+
+    private static final double SPEED = 0.55D;
 
     private final int priority;
 
@@ -37,11 +42,17 @@ public class StalkTargetAction implements Action<NeomorphEntity, NeomorphGoal> {
         agent.getLookControl().setLookAt(target, 10.0F, 10.0F);
         if (--repath <= 0) {
             repath = 20;
-            if (!agent.getNavigation().moveTo(target, 0.55D)) {
+            if (!stalk(agent, target)) {
                 return ActionOutcome.failed(PlanFailureReason.FAILED_NO_PATH, target.blockPosition());
             }
         }
         return ActionOutcome.running();
+    }
+
+    private static boolean stalk(NeomorphEntity agent, LivingEntity target) {
+        return agent.getNavigation() instanceof SurfacePathNavigation surfaces
+            ? surfaces.moveTo(target, SPEED, SurfaceRouteStyle.CEILING)
+            : agent.getNavigation().moveTo(target, SPEED);
     }
 
     @Override

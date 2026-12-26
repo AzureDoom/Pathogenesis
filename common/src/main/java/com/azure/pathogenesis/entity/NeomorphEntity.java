@@ -35,6 +35,8 @@ import java.util.UUID;
 @SuppressWarnings("unused")
 public class NeomorphEntity extends PathogenMob<NeomorphEntity, NeomorphGoal> implements HearingMob, ScentFollower {
 
+    private static final double MAX_CRAWL_SPEED = 0.24D;
+
     private final HearingState<NeomorphEntity> hearing = new HearingState<>(this);
 
     private final AnimationDriver animations = new AnimationDriver("neomorph");
@@ -46,7 +48,7 @@ public class NeomorphEntity extends PathogenMob<NeomorphEntity, NeomorphGoal> im
     @Nullable
     private UUID lastScreechedAt;
 
-    public NeomorphEntity(EntityType<? extends Monster> type, Level level) {
+    public NeomorphEntity(EntityType<? extends NeomorphEntity> type, Level level) {
         super(type, level);
         this.xpReward = 20;
         this.runtime.addPeriodicHook("neomorph_encounter", 20, (agent, blackboard) -> agent.notifyEncounters());
@@ -100,6 +102,20 @@ public class NeomorphEntity extends PathogenMob<NeomorphEntity, NeomorphGoal> im
             .add(Attributes.FOLLOW_RANGE, config.neomorphHostileRange * 1.25D)
             .add(Attributes.STEP_HEIGHT, 1.0D)
             .add(Attributes.SAFE_FALL_DISTANCE, 6.0D);
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
+    }
+
+    @Override
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
+    }
+
+    public boolean canLeap() {
+        return isOffFloor() || onGround() && !isClinging();
     }
 
     @Override
@@ -205,14 +221,14 @@ public class NeomorphEntity extends PathogenMob<NeomorphEntity, NeomorphGoal> im
     }
 
     private String locomotionAnimation() {
-        var speedSqr = getDeltaMovement().horizontalDistanceSqr();
+        var speed = movedDistance();
         if (stalking) {
-            return speedSqr < 1.0E-4D ? "stalk_idle" : "stalk";
+            return speed < 0.01D ? "stalk_idle" : "stalk";
         }
-        if (speedSqr < 1.0E-4D) {
+        if (speed < 0.01D) {
             return "idle";
         }
-        return speedSqr > 0.03D ? "run" : "walk";
+        return speed > 0.173D ? "run" : "walk";
     }
 
     @Override

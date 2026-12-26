@@ -8,7 +8,6 @@ import com.azure.azurecortex.goap.PlanFailureReason;
 import com.azure.azurecortex.runtime.CooldownTracker;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 
 import java.util.function.Function;
 
@@ -63,7 +62,7 @@ public class MoveAwayAction<E extends PathfinderMob, G> implements Action<E, G> 
             return ActionOutcome.success();
         }
         if (ticks % repathInterval == 1 || agent.getNavigation().isDone()) {
-            var away = DefaultRandomPos.getPosAway(agent, (int) safeDistance, 7, from.position());
+            var away = SurfaceDestinations.away(agent, (int) safeDistance, 7, from.position());
             if (away == null) {
                 return ActionOutcome.blocked(PlanFailureReason.FAILED_NO_PATH, agent.blockPosition());
             }

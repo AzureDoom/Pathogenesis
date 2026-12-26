@@ -35,6 +35,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,9 +53,11 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
 
     private static final int SPAWN_ANIMATION_TICKS = 40;
 
+    private static final double MAX_CRAWL_SPEED = 0.18D;
+
     private static final AzHitboxSet HITBOXES = createHitboxes();
 
-    private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.12D);
+    private final PathogenAnimationDispatcher animations = new PathogenAnimationDispatcher(this, 0.065D);
 
     private final ScentTracker scent = new ScentTracker();
 
@@ -108,7 +111,18 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
             .add(Attributes.KNOCKBACK_RESISTANCE, config.bloodbursterKnockbackRes)
             .add(Attributes.MOVEMENT_SPEED, config.bloodbursterMovementSpeed)
             .add(Attributes.ATTACK_DAMAGE, config.bloodbursterAttackDamage)
-            .add(Attributes.FOLLOW_RANGE, config.bloodbursterHostileRange * 1.25D);
+            .add(Attributes.FOLLOW_RANGE, config.bloodbursterHostileRange * 1.25D)
+            .add(Attributes.SAFE_FALL_DISTANCE, 6.0D);
+    }
+
+    @Override
+    public boolean canClimbSurfaces() {
+        return true;
+    }
+
+    @Override
+    public double getMaxCrawlSpeed() {
+        return MAX_CRAWL_SPEED;
     }
 
     @Override
@@ -164,9 +178,14 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
         return HITBOXES;
     }
 
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
+    }
+
     public boolean biteConnects(LivingEntity target, BooleanSupplier fallback) {
         var jaws = AzHitboxes.getWorldBox(this, JAWS_HITBOX);
-        if (jaws == null) {
+        if (jaws == null || isClinging()) {
             return fallback.getAsBoolean();
         }
         return jaws.intersects(target.getBoundingBox().inflate(0.25D));
@@ -277,11 +296,6 @@ public class BloodbursterEntity extends MaturingPathogenMob<BloodbursterEntity, 
             feed(level, entity, 2.0F);
         }
         return super.killedEntity(level, entity);
-    }
-
-    @Override
-    public boolean isPreventingPlayerRest(@NotNull Player player) {
-        return false;
     }
 
     @Override

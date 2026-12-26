@@ -48,7 +48,7 @@ public class HammerpedeEntity extends PathogenMob<HammerpedeEntity, HammerpedeGo
 
     private int emergeTicks;
 
-    public HammerpedeEntity(EntityType<? extends Monster> type, Level level) {
+    public HammerpedeEntity(EntityType<? extends HammerpedeEntity> type, Level level) {
         super(type, level);
         this.xpReward = 3;
         this.probes.add(
